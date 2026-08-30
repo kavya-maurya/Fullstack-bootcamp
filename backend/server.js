@@ -1,70 +1,119 @@
 const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
-const Task = require("./models/task");
+const Task = require("./models/Task");
 require("dotenv").config();
 
 const app = express();
+const PORT = 3000;
 
-app.use(cors());
+app.use(cors({ origin: "http://localhost:4200" }));
 app.use(express.json());
-mongoose.connect(process.env.MONGO_URI)
-    .then(() => {
-        console.log("MongoDB Connected!");
 
-       
-    })
-    .catch((error) => {
-        console.error("MongoDB connection failed:", error.message);
-    });
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
-app.get("/api/tasks", async (req, res) => {
-    try {
-        const tasks = await Task.find();
-
-        res.json(tasks);
-    } catch (error) {
-        res.status(500).json({ message: error.message });
-    }
-});
-app.post("/api/tasks", async (req, res) => { 
-try { 
-const task = new Task(req.body); 
-const savedTask = await task.save(); 
-res.status(201).json(savedTask); 	
-        } catch (error) { 
-res.status(500).json({ message: error.message }); 
-    }
+mongoose
+ .connect(process.env.MONGO_URI)
+ .then(() => {
+   console.log("MongoDB Connected!");
+ })
+ .catch((error) => {
+   console.error("MongoDB connection failed:", error.message);
  });
 
- app.delete("/api/tasks/:id", async (req, res) => {
-    try {
-        await Task.findByIdAndDelete(req.params.id);
+app.get("/api/tasks", async (req, res) => {
+ try {
+   const tasks = await Task.find().sort({ createdAt: -1 });
+   res.json(tasks);
+ } catch (error) {
+   res.status(500).json({ message: "Failed to fetch tasks." });
+ }
+});
 
-        res.json({ message: "Task deleted successfully" });
-    } catch (error) {
-        res.status(500).json({ message: error.message });
-    }
+app.post("/api/tasks", async (req, res) => {
+ try {
+   const { title, description, status } = req.body || {};
+
+   if (!title || !String(title).trim()) {
+     return res.status(400).json({ message: "Task title is required." });
+   }
+
+   const task = new Task({
+     title: String(title).trim(),
+     description: description || "",
+     status: status || "pending",
+   });
+
+   const savedTask = await task.save();
+   res.status(201).json(savedTask);
+ } catch (error) {
+   if (error.name === "ValidationError") {
+     return res.status(400).json({ message: error.message });
+   }
+
+   res.status(500).json({ message: "Server error while creating task." });
+ }
 });
 
 app.put("/api/tasks/:id", async (req, res) => {
-    try {
-        const updatedTask = await Task.findByIdAndUpdate(
-            req.params.id,
-            req.body,
-            { new: true }
-        );
+ try {
+   const { id } = req.params;
+   const { title, description, status } = req.body || {};
 
-        res.json(updatedTask);
-    } catch (error) {
-        res.status(500).json({ message: error.message });
-    }
+   if (!isValidObjectId(id)) {
+     return res.status(400).json({ message: "Invalid task ID." });
+   }
+
+   if (title !== undefined && !String(title).trim()) {
+     return res.status(400).json({ message: "Task title is required." });
+   }
+
+   const updateData = {};
+
+   if (title !== undefined) updateData.title = String(title).trim();
+   if (description !== undefined) updateData.description = description;
+   if (status !== undefined) updateData.status = status;
+
+   const updatedTask = await Task.findByIdAndUpdate(id, updateData, {
+     new: true,
+     runValidators: true,
+   });
+
+   if (!updatedTask) {
+     return res.status(404).json({ message: "Task not found." });
+   }
+
+   res.json({ message: "Task updated successfully", task: updatedTask });
+ } catch (error) {
+   if (error.name === "ValidationError") {
+     return res.status(400).json({ message: error.message });
+   }
+
+   res.status(500).json({ message: "Server error while updating task." });
+ }
 });
 
+app.delete("/api/tasks/:id", async (req, res) => {
+ try {
+   const { id } = req.params;
 
+   if (!isValidObjectId(id)) {
+     return res.status(400).json({ message: "Invalid task ID." });
+   }
 
-  app.listen(3000, () => {
-            console.log("Server running on http://localhost:3000");
-        });
+   const deletedTask = await Task.findByIdAndDelete(id);
 
+   if (!deletedTask) {
+     return res.status(404).json({ message: "Task not found." });
+   }
+
+   res.json({ message: "Task deleted successfully", task: deletedTask });
+ } catch (error) {
+   res.status(500).json({ message: "Server error while deleting task." });
+ }
+});
+
+app.listen(PORT, () => {
+ console.log(`Server running on http://localhost:${PORT}`);
+});
 
