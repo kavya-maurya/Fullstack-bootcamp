@@ -8,9 +8,24 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+mongoose.connect(process.env.MONGO_URI)
+    .then(() => {
+        console.log("MongoDB Connected!");
 
-app.get("/", (req, res) => {
-    res.send("Bootcamp Backend is Running!");
+       
+    })
+    .catch((error) => {
+        console.error("MongoDB connection failed:", error.message);
+    });
+
+app.get("/api/tasks", async (req, res) => {
+    try {
+        const tasks = await Task.find();
+
+        res.json(tasks);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
 });
 app.post("/api/tasks", async (req, res) => { 
 try { 
@@ -22,15 +37,34 @@ res.status(500).json({ message: error.message });
     }
  });
 
+ app.delete("/api/tasks/:id", async (req, res) => {
+    try {
+        await Task.findByIdAndDelete(req.params.id);
 
-mongoose.connect(process.env.MONGO_URI)
-    .then(() => {
-        console.log("MongoDB Connected!");
+        res.json({ message: "Task deleted successfully" });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
 
-        app.listen(3000, () => {
+app.put("/api/tasks/:id", async (req, res) => {
+    try {
+        const updatedTask = await Task.findByIdAndUpdate(
+            req.params.id,
+            req.body,
+            { new: true }
+        );
+
+        res.json(updatedTask);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
+
+
+  app.listen(3000, () => {
             console.log("Server running on http://localhost:3000");
         });
-    })
-    .catch((error) => {
-        console.error("MongoDB connection failed:", error.message);
-    });
+
+
