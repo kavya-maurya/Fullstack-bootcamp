@@ -10,16 +10,6 @@ const PORT = 3000;
 app.use(cors({ origin: "http://localhost:4200" }));
 app.use(express.json());
 
-const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
-
-mongoose
- .connect(process.env.MONGO_URI)
- .then(() => {
-   console.log("MongoDB Connected!");
- })
- .catch((error) => {
-   console.error("MongoDB connection failed:", error.message);
- });
 
 app.get("/api/tasks", async (req, res) => {
  try {
@@ -112,6 +102,16 @@ app.delete("/api/tasks/:id", async (req, res) => {
    res.status(500).json({ message: "Server error while deleting task." });
  }
 });
+
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+mongoose.connect(process.env.MONGO_URI)
+ .then(() => {
+   console.log("MongoDB Connected!");
+ })
+ .catch((error) => {
+   console.error("MongoDB connection failed:", error.message);
+ });
 
 app.listen(PORT, () => {
  console.log(`Server running on http://localhost:${PORT}`);
